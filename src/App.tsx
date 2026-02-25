@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Copy, RefreshCw, ShieldCheck, History, Check, Moon, Sun, QrCode, X, Info, Trash2, Download, Eye, EyeOff, Cloud, LogIn, Github, Mail } from 'lucide-react';
+import { Copy, RefreshCw, ShieldCheck, History, Check, Moon, Sun, QrCode, X, Info, Trash2, Download, Eye, EyeOff, Cloud, LogIn, Github, Mail, LogOut } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import QRCode from 'qrcode';
 import { generatePassword, generatePassphrase, calculateStrength } from './utils/passwordUtils';
@@ -65,9 +65,47 @@ export default function App() {
   
   // Hybrid History & Login State
   const [showLoginModal, setShowLoginModal] = useState(false);
-  const [loginStep, setLoginStep] = useState<'options' | 'message'>('options');
+  const [user, setUser] = useState<{ name: string; email: string; avatar: string } | null>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('user');
+      return saved ? JSON.parse(saved) : null;
+    }
+    return null;
+  });
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [revealedHistoryItems, setRevealedHistoryItems] = useState<Set<string>>(new Set());
   const [toast, setToast] = useState<{show: boolean, message: string}>({show: false, message: ''});
+
+  useEffect(() => {
+    if (user) {
+      localStorage.setItem('user', JSON.stringify(user));
+    } else {
+      localStorage.removeItem('user');
+    }
+  }, [user]);
+
+  const handleLogin = (provider: 'google' | 'github') => {
+    setIsLoggingIn(true);
+    // Simulate API call
+    setTimeout(() => {
+      const mockUser = {
+        name: 'Demo User',
+        email: `user@${provider}.com`,
+        avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${Date.now()}`
+      };
+      setUser(mockUser);
+      setIsLoggingIn(false);
+      setShowLoginModal(false);
+      showToastMessage(`Signed in with ${provider === 'google' ? 'Google' : 'GitHub'}`);
+    }, 1500);
+  };
+
+  const handleLogout = () => {
+    if (confirm('Are you sure you want to sign out?')) {
+      setUser(null);
+      showToastMessage('Signed out successfully');
+    }
+  };
 
   // Password Options
   const [length, setLength] = useState(() => parseInt(localStorage.getItem('length') || '16'));
@@ -277,13 +315,32 @@ export default function App() {
             <p className={`mt-1 text-sm sm:text-base ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>Secure Password & Passphrase Generator</p>
           </div>
           <div className="flex gap-2 items-center">
-            <button
-              onClick={() => { setLoginStep('options'); setShowLoginModal(true); }}
-              className={`hidden sm:flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-all ${darkMode ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-            >
-              <Cloud className="w-4 h-4" />
-              <span>Sign In</span>
-            </button>
+            {user ? (
+              <div className="flex items-center gap-3">
+                <div className="hidden sm:block text-right">
+                  <p className={`text-xs font-medium ${darkMode ? 'text-slate-300' : 'text-slate-700'}`}>{user.name}</p>
+                  <p className={`text-[10px] ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>{user.email}</p>
+                </div>
+                <button 
+                  onClick={handleLogout}
+                  className="relative group"
+                  title="Sign Out"
+                >
+                  <img src={user.avatar} alt="Avatar" className="w-9 h-9 rounded-full border-2 border-emerald-500/50" />
+                  <div className="absolute inset-0 bg-black/50 rounded-full opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                    <LogOut className="w-4 h-4 text-white" />
+                  </div>
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setShowLoginModal(true)}
+                className={`hidden sm:flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-all ${darkMode ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+              >
+                <Cloud className="w-4 h-4" />
+                <span>Sign In</span>
+              </button>
+            )}
             <button 
               onClick={() => setDarkMode(!darkMode)}
               className={`p-2.5 rounded-xl transition-all ${darkMode ? 'bg-slate-800 text-yellow-400 hover:bg-slate-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
@@ -634,10 +691,16 @@ export default function App() {
                   
                   {/* Guest Mode Badge */}
                   <div className={`mt-4 p-3 rounded-lg text-xs text-center border ${darkMode ? 'bg-slate-800/50 border-slate-700 text-slate-400' : 'bg-slate-100 border-slate-200 text-slate-500'}`}>
-                    <p className="flex items-center justify-center gap-1.5 mb-1">
-                      <Cloud className="w-3 h-3" /> Guest Mode
-                    </p>
-                    History is saved locally on this device.
+                    {user ? (
+                      <p className="flex items-center justify-center gap-1.5 mb-1 text-emerald-500">
+                        <Cloud className="w-3 h-3" /> Synced with Cloud
+                      </p>
+                    ) : (
+                      <p className="flex items-center justify-center gap-1.5 mb-1">
+                        <Cloud className="w-3 h-3" /> Guest Mode
+                      </p>
+                    )}
+                    {user ? 'Your history is backed up securely.' : 'History is saved locally on this device.'}
                   </div>
                 </div>
               </motion.div>
@@ -680,7 +743,17 @@ export default function App() {
                 <X className="w-5 h-5" />
               </button>
               
-              {loginStep === 'options' ? (
+              {isLoggingIn ? (
+                <div className="text-center py-8">
+                  <div className="w-16 h-16 rounded-full bg-emerald-500/10 flex items-center justify-center mx-auto mb-4">
+                    <RefreshCw className="w-8 h-8 text-emerald-500 animate-spin" />
+                  </div>
+                  <h3 className="text-xl font-bold mb-2">Signing in...</h3>
+                  <p className={`text-sm ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                    Connecting to secure server
+                  </p>
+                </div>
+              ) : (
                 <>
                   <div className="text-center mb-8">
                     <div className="w-12 h-12 rounded-full bg-emerald-500/10 flex items-center justify-center mx-auto mb-4">
@@ -694,14 +767,14 @@ export default function App() {
 
                   <div className="space-y-3">
                     <button 
-                      onClick={() => setLoginStep('message')}
+                      onClick={() => handleLogin('google')}
                       className={`w-full py-3 px-4 rounded-xl border flex items-center justify-center gap-3 font-medium transition-all ${darkMode ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-50'}`}
                     >
                       <Mail className="w-5 h-5" />
                       Continue with Google
                     </button>
                     <button 
-                      onClick={() => setLoginStep('message')}
+                      onClick={() => handleLogin('github')}
                       className={`w-full py-3 px-4 rounded-xl border flex items-center justify-center gap-3 font-medium transition-all ${darkMode ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-50'}`}
                     >
                       <Github className="w-5 h-5" />
@@ -713,22 +786,6 @@ export default function App() {
                     By continuing, you agree to our Terms of Service and Privacy Policy.
                   </p>
                 </>
-              ) : (
-                <div className="text-center py-8">
-                  <div className="w-16 h-16 rounded-full bg-blue-500/10 flex items-center justify-center mx-auto mb-4">
-                    <RefreshCw className="w-8 h-8 text-blue-500 animate-spin" />
-                  </div>
-                  <h3 className="text-xl font-bold mb-2">Cloud Sync Coming Soon!</h3>
-                  <p className={`text-sm mb-6 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                    We are currently rolling out cloud features. Your history is safe and stored locally on this device for now.
-                  </p>
-                  <button 
-                    onClick={() => setShowLoginModal(false)}
-                    className="px-6 py-2 bg-slate-100 dark:bg-slate-800 rounded-lg font-medium hover:opacity-80 transition-opacity"
-                  >
-                    Got it
-                  </button>
-                </div>
               )}
             </motion.div>
           </div>

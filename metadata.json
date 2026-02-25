@@ -1,0 +1,5 @@
+{
+  "name": "FortressKey",
+  "description": "A secure, client-side strong password and passphrase generation system with strength estimation.",
+  "requestFramePermissions": []
+}
